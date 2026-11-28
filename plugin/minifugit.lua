@@ -3,10 +3,19 @@ if vim.g.loaded_minifugit then
 end
 vim.g.loaded_minifugit = true
 
-vim.api.nvim_create_user_command('MinifugitStatus', function()
-    require('minifugit').status()
+vim.api.nvim_create_user_command('MinifugitStatus', function(cmd)
+    if cmd.args == '' then
+        require('minifugit').status()
+        return
+    end
+
+    local ok, err = require('minifugit').open({ base = cmd.args })
+    if not ok then
+        vim.notify(err, vim.log.levels.ERROR)
+    end
 end, {
-    desc = 'Open Minifugit status',
+    desc = 'Open Minifugit status, optionally against a base revision',
+    nargs = '?',
     force = true,
 })
 

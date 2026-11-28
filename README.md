@@ -131,6 +131,18 @@ Open the status window:
 require('minifugit').status()
 ```
 
+Pass a revision to open a read-only comparison with the working tree. A range
+`A...B` compares against their merge-base, so this shows what a pull request
+against `origin/main` would contain:
+
+```vim
+:MinifugitStatus origin/main...HEAD
+```
+
+```lua
+vim.keymap.set('n', '<space>gp', '<Cmd>MinifugitStatus origin/main...HEAD<CR>')
+```
+
 ### Conflicts
 
 A conflicted file stays in the status window until you resolve it. `=`
@@ -164,7 +176,9 @@ All options are optional:
   to use the current cwd; without `base`, this has the same behavior as `status()`.
 - `base` (string): open a read-only comparison of that revision with the working
   tree. The revision is resolved to a full commit hash once when opening; refresh
-  keeps that commit pinned even if `HEAD` or a branch moves. The header shows its
+  keeps that commit pinned even if `HEAD` or a branch moves. A range `A...B`
+  resolves to the merge-base of `A` and `B`, like a pull request diff; `B` must
+  resolve to `HEAD`, and an empty side means `HEAD`. The header shows its
   first seven characters and `read-only`. One `Changes since <short rev>` section
   shows tracked `A`, `M`, `D`, `R`, and `T` changes, plus non-ignored untracked
   files marked `??`. Renames show `old -> new`. A `T` marks a type change, such
@@ -192,7 +206,9 @@ All options are optional:
 `open()` returns `true` on success. An explicit missing, non-directory, or
 non-Git `cwd` returns `nil, err` (a string) without creating windows, buffers,
 or tabs. An unknown, empty, or option-like (starting with `-`) `base` returns
-`nil, 'Invalid base revision: <base>'` with no editor resources created. With
+`nil, 'Invalid base revision: <base>'` with no editor resources created. A range
+whose `B` is not `HEAD` returns `nil, 'Base range must end at HEAD: <base>'`, and
+one with no common ancestor returns `nil, 'No merge base: <base>'`. With
 `base` but no `cwd`, resolution uses the current cwd, which must be in Git;
 otherwise the error is `Not inside a git repository: <cwd>`.
 Invalid option types raise validation errors.

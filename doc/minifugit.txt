@@ -146,9 +146,16 @@ session.
 4. COMMANDS                                               *minifugit-commands*
 
                                                             *:MinifugitStatus*
-:MinifugitStatus
+:MinifugitStatus [{rev}]
     Open the status window for the repository of the current working
     directory. Same as |minifugit.status()|.
+
+    With {rev}, open a read-only comparison of {rev} with the working tree,
+    like |minifugit.open()| with `base = rev`. See |minifugit-base|. Errors
+    are shown with |vim.notify()|. Example, the changes a pull request
+    against `origin/main` would show: >vim
+        :MinifugitStatus origin/main...HEAD
+<
 
 ==============================================================================
 5. STATUS WINDOW                                            *minifugit-status*
@@ -238,6 +245,11 @@ would drop the merge stages, so `u` and `d` refuse.
 `require('minifugit').open({ base = rev })` opens a read-only comparison of
 revision `rev` with the working tree. See |minifugit.open()|.
 
+- `A...B` compares against the merge-base of `A` and `B`, the base a pull
+  request diff uses. `B` must resolve to `HEAD`, since the comparison runs
+  against the working tree. An empty side means `HEAD`, so `origin/main...`
+  works too.
+
 - `rev` is resolved to a full commit hash when opening. Refresh keeps that
   commit pinned even if `HEAD` or a branch moves.
 - The header shows the first seven characters of the hash and `read-only`.
@@ -297,6 +309,10 @@ require('minifugit').open({opts})
     - `cwd` missing, not a directory, or not in a Git repository.
     - `base` unknown, empty or starting with `-`:
       `Invalid base revision: <base>`.
+    - `base` range `A...B` whose `B` is not `HEAD`:
+      `Base range must end at HEAD: <base>`.
+    - `base` range `A...B` with no common ancestor:
+      `No merge base: <base>`.
     - `base` given without `cwd` while the cwd is not in Git:
       `Not inside a git repository: <cwd>`.
     Invalid option types raise errors.

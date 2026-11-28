@@ -739,4 +739,66 @@ describe('base revision git API', function()
             assert.are.equal(base, git.resolve_commit('HEAD'))
         end
     )
+
+    describe('symmetric range', function()
+        -- `helpers.create_repo` names the initial branch `main`.
+        local main = 'main'
+
+        before_each(function()
+            helpers.run({ 'git', 'switch', '-c', 'feature' }, repo)
+            helpers.write_file(repo .. '/feature.txt', { 'feature' })
+            helpers.run({ 'git', 'add', '.' }, repo)
+            helpers.run({ 'git', 'commit', '-m', 'feature' }, repo)
+            helpers.run({ 'git', 'switch', main }, repo)
+            helpers.write_file(repo .. '/main.txt', { 'main moved on' })
+            helpers.run({ 'git', 'add', '.' }, repo)
+            helpers.run({ 'git', 'commit', '-m', 'main' }, repo)
+            helpers.run({ 'git', 'switch', 'feature' }, repo)
+        end)
+
+        it('resolves A...HEAD and A... to the merge-base', function()
+            for _, range in ipairs({ main .. '...HEAD', main .. '...' }) do
+                local hash, err = git.resolve_commit(range, repo)
+                assert.is_nil(err)
+                assert.are.equal(base, hash)
+            end
+        end)
+
+        it('accepts a range end that names the HEAD commit', function()
+            local hash, err = git.resolve_commit(main .. '...feature', repo)
+            assert.is_nil(err)
+            assert.are.equal(base, hash)
+        end)
+
+        it('rejects a range that does not end at HEAD', function()
+            local range = 'feature...' .. main
+            local hash, err = git.resolve_commit(range, repo)
+            assert.is_nil(hash)
+            assert.are.equal('Base range must end at HEAD: ' .. range, err)
+        end)
+
+        it('rejects unknown and option-like range sides', function()
+            for _, range in ipairs({
+                'missing...HEAD',
+                '--all...HEAD',
+                'HEAD...-h',
+            }) do
+                local hash, err = git.resolve_commit(range, repo)
+                assert.is_nil(hash)
+                assert.are.equal('Invalid base revision: ' .. range, err)
+            end
+        end)
+
+        it('rejects a range without a common ancestor', function()
+            helpers.run({ 'git', 'switch', '--orphan', 'unrelated' }, repo)
+            helpers.run(
+                { 'git', 'commit', '--allow-empty', '-m', 'root' },
+                repo
+            )
+            local range = main .. '...HEAD'
+            local hash, err = git.resolve_commit(range, repo)
+            assert.is_nil(hash)
+            assert.are.equal('No merge base: ' .. range, err)
+        end)
+    end)
 end)

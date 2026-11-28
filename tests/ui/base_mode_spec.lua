@@ -1005,4 +1005,50 @@ describe('read-only base mode UI', function()
             unchanged()
         end
     )
+
+    describe(':MinifugitStatus with a revision', function()
+        before_each(function()
+            vim.g.loaded_minifugit = nil
+            vim.cmd.source(
+                vim.api.nvim_get_runtime_file('plugin/minifugit.lua', false)[1]
+            )
+        end)
+
+        it('opens the comparison against the merge-base of A...HEAD', function()
+            run({ 'switch', '-c', 'feature' })
+            write('feature.txt', { 'feature' })
+            run({ 'add', 'feature.txt' })
+            run({ 'commit', '-m', 'feature' })
+            run({ 'switch', 'main' })
+            write('main.txt', { 'main moved on' })
+            run({ 'add', 'main.txt' })
+            run({ 'commit', '-m', 'main' })
+            run({ 'switch', 'feature' })
+            vim.cmd('MinifugitStatus main...HEAD')
+            helpers.wait_idle(status_window)
+            local text = lines(vim.api.nvim_get_current_buf())
+            helpers.assert_has_line_containing(
+                text,
+                'Base: ' .. base:sub(1, 7) .. ' (read-only)'
+            )
+            helpers.assert_has_line_containing(
+                text,
+                'Changes since ' .. base:sub(1, 7) .. ' (1)'
+            )
+            assert.is_true(vim.tbl_contains(text, ' A feature.txt'))
+        end)
+
+        it(
+            'notifies errors without creating windows, buffers or tabs',
+            function()
+                local unchanged = helpers.snapshot_editor_state()
+                vim.cmd('MinifugitStatus unknown-revision')
+                assert.are.equal(
+                    'Invalid base revision: unknown-revision',
+                    notifications[#notifications]
+                )
+                unchanged()
+            end
+        )
+    end)
 end)

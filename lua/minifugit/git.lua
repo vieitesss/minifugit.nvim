@@ -708,22 +708,56 @@ local function root_opts(root)
     return opts
 end
 
+---@param revision string
+---@param root string?
+---@return string? hash
+local function verify_commit(revision, root)
+    if revision == '' or revision:sub(1, 1) == '-' then
+        return nil
+    end
+
+    local out = git.run(
+        { 'rev-parse', '--verify', '--quiet', revision .. '^{commit}' },
+        root_opts(root)
+    )
+    if out.exit_code ~= 0 then
+        return nil
+    end
+
+    return return_result(out)
+end
+
 ---Resolve and pin a caller-supplied revision to a commit, never a Git option.
+---A symmetric range `A...B` resolves to the merge-base of `A` and `B`, like
+---a pull request diff. The comparison runs against the working tree, so `B`
+---must resolve to `HEAD`. An empty side means `HEAD`, as in Git.
 ---@param base string
 ---@param root string?
 ---@return string? hash
 ---@return string? error
 function git.resolve_commit(base, root)
-    if base == '' or base:sub(1, 1) == '-' then
-        return nil, 'Invalid base revision: ' .. base
+    local invalid = 'Invalid base revision: ' .. base
+    local from, to = base:match('^(.-)%.%.%.(.*)$')
+    if from == nil then
+        local hash = verify_commit(base, root)
+        if hash == nil then
+            return nil, invalid
+        end
+        return hash, nil
     end
 
-    local out = git.run(
-        { 'rev-parse', '--verify', '--quiet', base .. '^{commit}' },
-        root_opts(root)
-    )
+    local from_hash = verify_commit(from ~= '' and from or 'HEAD', root)
+    local to_hash = verify_commit(to ~= '' and to or 'HEAD', root)
+    if from_hash == nil or to_hash == nil then
+        return nil, invalid
+    end
+    if to_hash ~= verify_commit('HEAD', root) then
+        return nil, 'Base range must end at HEAD: ' .. base
+    end
+
+    local out = git.run({ 'merge-base', from_hash, to_hash }, root_opts(root))
     if out.exit_code ~= 0 then
-        return nil, 'Invalid base revision: ' .. base
+        return nil, 'No merge base: ' .. base
     end
 
     return return_result(out), nil
